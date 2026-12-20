@@ -1,0 +1,325 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasRole(uid, roleName) {
+      return exists(/databases/$(database)/documents/roles/$(uid))
+        && get(/databases/$(database)/documents/roles/$(uid)).data.role == roleName
+        && get(/databases/$(database)/documents/roles/$(uid)).data.verified == true;
+    }
+
+    function isVerifiedClinicianFor(clinicianId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.role == 'clinician'
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.verified == true
+        && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.clinicianId == clinicianId;
+    }
+
+    function isValidSpecialty(val) {
+      return val in ['Primary Care', 'Mental Health', 'Cardiology', 'Dermatology', 'Pediatrics'];
+    }
+
+    function isValidUrgency(val) {
+      return val in ['emergency', 'urgent_care', 'same_day_telehealth', 'routine_visit', 'self_care'];
+    }
+
+    function isBoundedStringArray(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'saveTriageHistory', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'email', 'saveTriageHistory', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 160
+        && data.saveTriageHistory is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAvailability(data, clinicianId) {
+      return data.keys().hasAll(['clinicianId', 'ownerUid', 'blockedDates', 'availableSlots', 'acceptingBookings', 'updatedAt'])
+        && data.keys().hasOnly(['clinicianId', 'ownerUid', 'blockedDates', 'availableSlots', 'acceptingBookings', 'updatedAt'])
+        && isValidId(data.clinicianId) && data.clinicianId == clinicianId && data.clinicianId.size() <= 64
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() <= 128
+        && isBoundedStringArray(data.blockedDates, 60)
+        && isBoundedStringArray(data.availableSlots, 24)
+        && data.acceptingBookings is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSlotLock(data) {
+      return data.keys().hasAll(['clinicianId', 'date', 'timeSlot', 'patientUid', 'appointmentId', 'createdAt'])
+        && data.keys().hasOnly(['clinicianId', 'date', 'timeSlot', 'patientUid', 'appointmentId', 'createdAt'])
+        && isValidId(data.clinicianId) && data.clinicianId.size() <= 64
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 20
+        && data.patientUid is string && data.patientUid == request.auth.uid && data.patientUid.size() <= 128
+        && isValidId(data.appointmentId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+          'patientUid', 'clinicianUid', 'clinicianId', 'clinicianName',
+          'clinicianVerification', 'specialty', 'date', 'timeSlot',
+          'slotLockId', 'durationMinutes', 'confirmationCode', 'status',
+          'reason', 'visitNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'patientUid', 'clinicianUid', 'clinicianId', 'clinicianName',
+          'clinicianVerification', 'specialty', 'date', 'timeSlot',
+          'slotLockId', 'durationMinutes', 'confirmationCode', 'status',
+          'reason', 'visitNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.patientUid) && data.patientUid.size() <= 128
+        && data.clinicianUid is string && data.clinicianUid.size() <= 128
+        && isValidId(data.clinicianId) && data.clinicianId.size() <= 64
+        && data.clinicianName is string && data.clinicianName.size() >= 1 && data.clinicianName.size() <= 100
+        && data.clinicianVerification in ['demo', 'verified']
+        && isValidSpecialty(data.specialty)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 20
+        && isValidId(data.slotLockId)
+        && data.durationMinutes is int && data.durationMinutes >= 10 && data.durationMinutes <= 120
+        && data.confirmationCode is string && data.confirmationCode.size() >= 6 && data.confirmationCode.size() <= 24 && data.confirmationCode.matches('^[A-Z0-9\\-]+$')
+        && data.status in ['requested', 'confirmed', 'in_preview', 'completed', 'cancelled']
+        && data.reason is string && data.reason.size() <= 500
+        && data.visitNotes is string && data.visitNotes.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTriageLog(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'area', 'severity', 'duration', 'symptoms',
+          'urgencyLevel', 'urgencyLabel', 'headline', 'summary',
+          'recommendedSpecialty', 'possibleConsiderations', 'redFlags',
+          'selfCareSteps', 'followUpQuestions', 'uncertaintyNote',
+          'preScreened', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'area', 'severity', 'duration', 'symptoms',
+          'urgencyLevel', 'urgencyLabel', 'headline', 'summary',
+          'recommendedSpecialty', 'possibleConsiderations', 'redFlags',
+          'selfCareSteps', 'followUpQuestions', 'uncertaintyNote',
+          'preScreened', 'createdAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.area is string && data.area.size() >= 1 && data.area.size() <= 80
+        && data.severity in ['mild', 'moderate', 'severe']
+        && data.duration in ['just_started', 'days', 'weeks', 'months']
+        && data.symptoms is string && data.symptoms.size() >= 5 && data.symptoms.size() <= 1200
+        && isValidUrgency(data.urgencyLevel)
+        && data.urgencyLabel is string && data.urgencyLabel.size() >= 1 && data.urgencyLabel.size() <= 120
+        && data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 240
+        && data.summary is string && data.summary.size() <= 1200
+        && isValidSpecialty(data.recommendedSpecialty)
+        && isBoundedStringArray(data.possibleConsiderations, 4)
+        && isBoundedStringArray(data.redFlags, 4)
+        && isBoundedStringArray(data.selfCareSteps, 4)
+        && isBoundedStringArray(data.followUpQuestions, 3)
+        && data.uncertaintyNote is string && data.uncertaintyNote.size() <= 400
+        && data.preScreened is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMoodEntry(data, userId) {
+      return data.keys().hasAll(['userId', 'dateKey', 'score', 'label', 'factors', 'note', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'dateKey', 'score', 'label', 'factors', 'note', 'createdAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.score is int && data.score >= 1 && data.score <= 5
+        && data.label in ['Struggling', 'Low', 'Steady', 'Good', 'Thriving']
+        && isBoundedStringArray(data.factors, 8)
+        && data.note is string && data.note.size() <= 800
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBreathingSession(data, userId) {
+      return data.keys().hasAll(['userId', 'technique', 'cyclesCompleted', 'durationSeconds', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'technique', 'cyclesCompleted', 'durationSeconds', 'createdAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.technique in ['box', '4-7-8', 'resonant']
+        && data.cyclesCompleted is int && data.cyclesCompleted >= 1 && data.cyclesCompleted <= 100
+        && data.durationSeconds is int && data.durationSeconds >= 5 && data.durationSeconds <= 7200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidThoughtEntry(data, userId) {
+      return data.keys().hasAll(['userId', 'situation', 'automaticThought', 'balancedPerspective', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'situation', 'automaticThought', 'balancedPerspective', 'createdAt'])
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && data.situation is string && data.situation.size() >= 1 && data.situation.size() <= 300
+        && data.automaticThought is string && data.automaticThought.size() >= 1 && data.automaticThought.size() <= 400
+        && data.balancedPerspective is string && data.balancedPerspective.size() >= 1 && data.balancedPerspective.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // Trusted role documents — strictly read-own, never client-writable
+    match /roles/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+
+    // Verified clinician availability schedule
+    match /clinicianAvailability/{clinicianId} {
+      allow get: if isValidId(clinicianId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(clinicianId)
+        && isVerifiedClinicianFor(clinicianId)
+        && isValidAvailability(incoming(), clinicianId)
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Deterministic transactional slot locks (prevents double-booking)
+    match /slotLocks/{slotLockId} {
+      allow get: if isValidId(slotLockId) && isSignedIn();
+      allow list: if isSignedIn() && existing().clinicianId is string;
+      allow create: if isValidId(slotLockId) && isVerifiedUser()
+        && isValidSlotLock(incoming())
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/slotLocks/$(slotLockId))
+        && existsAfter(/databases/$(database)/documents/appointments/$(incoming().appointmentId));
+      allow update: if false;
+      allow delete: if isValidId(slotLockId) && isVerifiedUser()
+        && (existing().patientUid == request.auth.uid || isVerifiedClinicianFor(existing().clinicianId));
+    }
+
+    // Top-level dual-party appointments
+    match /appointments/{appointmentId} {
+      allow get: if isValidId(appointmentId) && isSignedIn()
+        && (existing().patientUid == request.auth.uid || isVerifiedClinicianFor(existing().clinicianId));
+      allow list: if isSignedIn()
+        && (existing().patientUid == request.auth.uid || (existing().clinicianUid == request.auth.uid && hasRole(request.auth.uid, 'clinician')));
+      allow create: if isValidId(appointmentId) && isVerifiedUser()
+        && isValidAppointment(incoming())
+        && incoming().patientUid == request.auth.uid
+        && incoming().status in ['requested', 'confirmed']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotLockId));
+      allow update: if isValidId(appointmentId) && isVerifiedUser()
+        && isValidAppointment(incoming())
+        && existing().status in ['requested', 'confirmed', 'in_preview']
+        && incoming().patientUid == existing().patientUid
+        && incoming().clinicianId == existing().clinicianId
+        && incoming().clinicianUid == existing().clinicianUid
+        && incoming().confirmationCode == existing().confirmationCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Patient actions: reschedule (re-acquiring slotLock atomically) or update notes/preview/cancel
+          (existing().patientUid == request.auth.uid && (
+            (incoming().diff(existing()).affectedKeys().hasOnly(['date', 'timeSlot', 'slotLockId', 'reason', 'updatedAt'])
+              && incoming().status == existing().status
+              && existsAfter(/databases/$(database)/documents/slotLocks/$(incoming().slotLockId))) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'visitNotes', 'updatedAt']))
+          )) ||
+          // Verified clinician actions: confirm, complete, cancel, or update notes
+          (isVerifiedClinicianFor(existing().clinicianId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'visitNotes', 'updatedAt']))
+        );
+      allow delete: if isValidId(appointmentId) && isVerifiedUser()
+        && existing().patientUid == request.auth.uid;
+    }
+
+    // Per-user private profile & wellness subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'saveTriageHistory', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      match /triageLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId)
+          && isValidTriageLog(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+      }
+
+      match /moodEntries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId)
+          && isValidMoodEntry(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId)
+          && isValidMoodEntry(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['score', 'label', 'factors', 'note']);
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId);
+      }
+
+      match /breathingSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId)
+          && isValidBreathingSession(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isVerifiedOwner(userId);
+      }
+
+      match /thoughtEntries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId)
+          && isValidThoughtEntry(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(entryId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

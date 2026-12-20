@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #EAE2D6;
+  --color-surface: #F6F2EB;
+  --color-surface-muted: #E2D9CC;
+  --color-border: #D9CFC2;
+  --color-border-strong: #C6B9A8;
+
+  --color-ink: #231D19;
+  --color-ink-muted: #544940;
+  --color-ink-subtle: #6E6156;
+
+  --color-espresso: #2A231E;
+  --color-espresso-deep: #201A16;
+  --color-espresso-soft: #3B312A;
+
+  --color-accent: #6E5641;
+  --color-accent-dark: #5A4534;
+  --color-accent-soft: #ECE4D8;
+  --color-accent-border: #CFC1AE;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button, a, select, input, textarea {
+    outline-color: var(--color-accent);
+  }
+}
+
+/* Tactile warm limewash plaster + fine linen cross-weave canvas */
+.portal-canvas {
+  background-color: #EAE2D6;
+  background-image:
+    radial-gradient(circle at 12% 8%, rgba(246, 240, 231, 0.72) 0%, transparent 48%),
+    radial-gradient(circle at 86% 14%, rgba(212, 198, 179, 0.55) 0%, transparent 46%),
+    radial-gradient(circle at 72% 88%, rgba(202, 187, 168, 0.42) 0%, transparent 50%),
+    radial-gradient(rgba(42, 35, 30, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;
+}
+
+/* Subtle matte plaster / cotton paper grain overlay */
+.portal-canvas::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Deep roasted walnut sidebar weave */
+.sidebar-texture {
+  background-color: #2A231E;
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(154, 128, 102, 0.16) 0%, transparent 52%),
+    radial-gradient(circle at 88% 95%, rgba(120, 96, 74, 0.14) 0%, transparent 46%),
+    radial-gradient(rgba(246, 240, 231, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
+}
+
+/* Warm umber architectural hero panel */
+.hero-navy-surface {
+  background-color: #2A231E;
+  background-image:
+    radial-gradient(circle at 90% 12%, rgba(176, 150, 122, 0.22) 0%, transparent 52%),
+    radial-gradient(circle at 8% 92%, rgba(110, 86, 65, 0.26) 0%, transparent 48%),
+    linear-gradient(135deg, #251E19 0%, #342A23 58%, #29211B 100%);
+}
+
+/* Matte warm parchment card elevation */
+.stone-card {
+  background-color: #F6F2EB;
+  border-color: #D9CFC2;
+  box-shadow:
+    0 1px 2px rgba(42, 35, 30, 0.04),
+    0 12px 28px -18px rgba(42, 35, 30, 0.14);
+}
+
+/* Calm warm sandstone atmospheric stage for Aura breathing */
+.aura-stage-texture {
+  background-color: #EFE8DD;
+  background-image:
+    radial-gradient(circle at 50% 45%, rgba(110, 86, 65, 0.13) 0%, transparent 62%),
+    radial-gradient(circle at 85% 15%, rgba(246, 242, 235, 0.65) 0%, transparent 45%),
+    radial-gradient(rgba(42, 35, 30, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 20px 20px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

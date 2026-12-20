@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Patient preferences and opt-in privacy settings scoped strictly to a single user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "saveTriageHistory": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "saveTriageHistory", "createdAt", "updatedAt"]
+    },
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Read-only role assignment (managed externally via trusted Admin/console) controlling verified clinician capabilities.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["patient", "clinician", "admin"] },
+        "clinicianId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verified": { "type": "boolean" }
+      },
+      "required": ["role", "verified"]
+    },
+    "ClinicianAvailability": {
+      "title": "ClinicianAvailability",
+      "description": "Verified clinician schedule configuration managed strictly by the assigned clinician.",
+      "type": "object",
+      "properties": {
+        "clinicianId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "blockedDates": { "type": "array" },
+        "availableSlots": { "type": "array" },
+        "acceptingBookings": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clinicianId", "ownerUid", "blockedDates", "availableSlots", "acceptingBookings", "updatedAt"]
+    },
+    "SlotLock": {
+      "title": "SlotLock",
+      "description": "Deterministic slot lock preventing concurrent double-booking for a clinician date and time.",
+      "type": "object",
+      "properties": {
+        "clinicianId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "patientUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appointmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clinicianId", "date", "timeSlot", "patientUid", "appointmentId", "createdAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Dual-party appointment record supporting transactional slot-lock conflict prevention and demo vs. verified clinician labels.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicianUid": { "type": "string", "maxLength": 128 },
+        "clinicianId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clinicianName": { "type": "string", "maxLength": 100 },
+        "clinicianVerification": { "type": "string", "enum": ["demo", "verified"] },
+        "specialty": { "type": "string", "enum": ["Primary Care", "Mental Health", "Cardiology", "Dermatology", "Pediatrics"] },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "timeSlot": { "type": "string", "maxLength": 20 },
+        "slotLockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "durationMinutes": { "type": "integer" },
+        "confirmationCode": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "in_preview", "completed", "cancelled"] },
+        "reason": { "type": "string", "maxLength": 500 },
+        "visitNotes": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "patientUid",
+        "clinicianUid",
+        "clinicianId",
+        "clinicianName",
+        "clinicianVerification",
+        "specialty",
+        "date",
+        "timeSlot",
+        "slotLockId",
+        "durationMinutes",
+        "confirmationCode",
+        "status",
+        "reason",
+        "visitNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TriageLog": {
+      "title": "TriageLog",
+      "description": "Opt-in saved AI symptom triage summary scoped strictly to a single patient.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "area": { "type": "string", "maxLength": 80 },
+        "severity": { "type": "string", "enum": ["mild", "moderate", "severe"] },
+        "duration": { "type": "string", "enum": ["just_started", "days", "weeks", "months"] },
+        "symptoms": { "type": "string", "maxLength": 1200 },
+        "urgencyLevel": { "type": "string", "enum": ["emergency", "urgent_care", "same_day_telehealth", "routine_visit", "self_care"] },
+        "urgencyLabel": { "type": "string", "maxLength": 120 },
+        "headline": { "type": "string", "maxLength": 240 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "recommendedSpecialty": { "type": "string", "enum": ["Primary Care", "Mental Health", "Cardiology", "Dermatology", "Pediatrics"] },
+        "possibleConsiderations": { "type": "array" },
+        "redFlags": { "type": "array" },
+        "selfCareSteps": { "type": "array" },
+        "followUpQuestions": { "type": "array" },
+        "uncertaintyNote": { "type": "string", "maxLength": 400 },
+        "preScreened": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "area", "severity", "duration", "symptoms",
+        "urgencyLevel", "urgencyLabel", "headline", "summary",
+        "recommendedSpecialty", "possibleConsiderations", "redFlags",
+        "selfCareSteps", "followUpQuestions", "uncertaintyNote", "preScreened", "createdAt"
+      ]
+    },
+    "MoodEntry": {
+      "title": "MoodEntry",
+      "description": "Daily Aura mental health mood check-in recorded by the patient.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "score": { "type": "integer" },
+        "label": { "type": "string", "enum": ["Struggling", "Low", "Steady", "Good", "Thriving"] },
+        "factors": { "type": "array" },
+        "note": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "score", "label", "factors", "note", "createdAt"]
+    },
+    "BreathingSession": {
+      "title": "BreathingSession",
+      "description": "Completed Aura guided breathing exercise log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "technique": { "type": "string", "enum": ["box", "4-7-8", "resonant"] },
+        "cyclesCompleted": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "technique", "cyclesCompleted", "durationSeconds", "createdAt"]
+    },
+    "ThoughtEntry": {
+      "title": "ThoughtEntry",
+      "description": "Private Aura CBT-inspired thought reframe journal entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "situation": { "type": "string", "maxLength": 300 },
+        "automaticThought": { "type": "string", "maxLength": 400 },
+        "balancedPerspective": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "situation", "automaticThought", "balancedPerspective", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private patient profile and opt-in consent settings."
+    },
+    "/roles/{userId}": {
+      "schema": { "$ref": "#/entities/UserRole" },
+      "description": "Trusted role assignments readable only by the owning user; never client-writable."
+    },
+    "/clinicianAvailability/{clinicianId}": {
+      "schema": { "$ref": "#/entities/ClinicianAvailability" },
+      "description": "Schedule configuration readable by signed-in users and writable only by the assigned verified clinician."
+    },
+    "/slotLocks/{slotLockId}": {
+      "schema": { "$ref": "#/entities/SlotLock" },
+      "description": "Deterministic transactional slot locks preventing double-booking."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Top-level dual-party appointments enforcing transactional conflict prevention."
+    },
+    "/users/{userId}/triageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/TriageLog" },
+      "description": "Opt-in saved AI symptom triage summaries owned strictly by userId."
+    },
+    "/users/{userId}/moodEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/MoodEntry" },
+      "description": "Aura mental health mood entries owned strictly by userId."
+    },
+    "/users/{userId}/breathingSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/BreathingSession" },
+      "description": "Aura guided breathing sessions owned strictly by userId."
+    },
+    "/users/{userId}/thoughtEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/ThoughtEntry" },
+      "description": "Aura thought reframe journal entries owned strictly by userId."
+    }
+  }
+}

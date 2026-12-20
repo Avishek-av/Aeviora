@@ -1,0 +1,6 @@
+{
+  "name": "Clearpath Health",
+  "description": "A unified digital health care portal offering AI-assisted symptom triage, telemedicine video visit booking, mental health mood tracking, guided breathing tools, and privacy-first patient record controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
